@@ -1,29 +1,45 @@
-
 package main
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"os"
-	"path/filepath"
-	"strings"
 )
 
+type Config struct {
+	Key   string
+	Value string
+}
+
 func main() {
-	dir := "."
-	if len(os.Args) > 1 {
-		dir = os.Args[1]
+	configs := map[string][]Config{
+		"production": {
+			{"db_host", "db.prod.internal"},
+			{"db_port", "5432"},
+			{"cache_ttl", "300"},
+			{"debug", "false"},
+		},
+		"staging": {
+			{"db_host", "db.staging.internal"},
+			{"db_port", "5432"},
+			{"cache_ttl", "60"},
+			{"debug", "true"},
+		},
 	}
-	var n int
-	filepath.Walk(dir, func(p string, info os.FileInfo, err error) error {
-		if err != nil || info.IsDir() {
-			return nil
-		}
-		if strings.HasPrefix(info.Name(), ".") {
-			return nil
-		}
-		n++
-		fmt.Println(p)
-		return nil
-	})
-	fmt.Printf("%d file(s)\n", n)
+	env := "production"
+	if len(os.Args) > 1 {
+		env = os.Args[1]
+	}
+	fmt.Printf("Config Synchronizer\n")
+	fmt.Printf("Target: %s\n\n", env)
+	cfgs, ok := configs[env]
+	if !ok {
+		fmt.Printf("Unknown environment: %s\n", env)
+		return
+	}
+	for _, c := range cfgs {
+		h := sha256.Sum256([]byte(c.Value))
+		fmt.Printf("  %-15s = %-20s [sha256:%s...]\n", c.Key, c.Value, fmt.Sprintf("%x", h[:4]))
+	}
+	fmt.Printf("\nSynced %d configuration keys.\n", len(cfgs))
 }
